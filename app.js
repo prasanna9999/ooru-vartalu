@@ -62,12 +62,7 @@ async function login() {
   }
 }
 
-  }
-}
-    if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) await signInWithRedirect(auth, p);
-    else if (!e || e.code !== "auth/popup-closed-by-user") note("లాగిన్ కాలేదు. మళ్లీ ప్రయత్నించండి.");
-  }
-}
+  
 
 // ---- writes (one at a time) ----
 let wq = Promise.resolve();

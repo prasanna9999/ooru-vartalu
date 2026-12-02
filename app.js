@@ -102,6 +102,7 @@ function render(force) {
     const canDel = !p.sample && configured && user && (isAdmin || p.uid === user.uid);
     return '<article style="margin-bottom:.9rem"><div class="meta"><span class="tag">' + esc(p.cat) + "</span><span>" + ago(p.t) + "</span>" +
       (p.sample ? '<span class="sample">నమూనా</span>' : "") + (p.approved === false ? '<span class="sample">ఆమోదం కోసం వేచి ఉంది</span>' : "") + "</div>" +
+      (p.breaking ? '<div style="background:#d00000;color:white;padding:8px 12px;border-radius:6px;font-weight:bold;margin-bottom:10px;">🔴 BREAKING NEWS</div>' : '') +
       "<h3>" + esc(p.title) + "</h3>" +
       (p.img && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p.img) ? '<img class="photo" loading="lazy" alt="" src="' + p.img + '">' : "") +
       "<p>" + esc(p.body) + "</p>" +

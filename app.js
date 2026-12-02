@@ -174,8 +174,12 @@ toggle.onclick = () => {
 };
 $("auth").onclick = () => { if (!configured) return setNote(); if (user) signOut(auth); else login(); };
 function clearPhoto() { photoData = ""; $("preview").hidden = true; $("preview").removeAttribute("src"); $("photo").value = ""; }
+
 $("adminDashboard").onclick = () => {
   if (!isAdmin) return;
+  window.location.href = "admin.html";
+};
+
 
   const all = allPosts().filter(p => !p.sample);
   const pending = all.filter(p => p.approved === false).length;

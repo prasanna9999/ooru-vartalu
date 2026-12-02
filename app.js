@@ -4,6 +4,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, q
 import { firebaseConfig, ADMIN_EMAILS } from "./firebase-config.js";
 
 const CATS = ["పంచాయతీ", "వ్యవసాయం", "వాతావరణం", "విద్య", "ఆరోగ్యం", "కార్యక్రమాలు", "ఇతరాలు"];
+const MANDALS = ["కోట", "వాకాడు", "చిట్టమూరు", "సూళ్లూరుపేట"];
 const day = 86400000, now = Date.now();
 const SAMPLES = [
   { id: "s1", sample: 1, cat: "పంచాయతీ", title: "ఆదివారం ఉదయం 10 గంటలకు గ్రామసభ", body: "పంచాయతీ కార్యాలయం వద్ద గ్రామసభ జరుగుతుంది. తాగునీటి సరఫరా, వీధి దీపాలు, సిమెంట్ రోడ్డు పనులపై చర్చ ఉంటుంది. గ్రామస్తులందరూ హాజరు కావాలని సర్పంచ్ కోరారు.", author: "పంచాయతీ కార్యదర్శి", t: now - 2 * 3600000 },
@@ -21,6 +22,16 @@ let app, auth, db;
 let user = null, isAdmin = false;
 let postsA = [], postsB = [], unsubs = [], reacts = {}, comms = {};
 let active = "అన్నీ", open = {}, drafts = {}, pending = false, photoData = "";
+let firstPostsSnapshot = true;
+function showBreakingPopup(post) {
+  const modal = $("breakingPopup"), title = $("breakingPopupTitle"), body = $("breakingPopupBody"), mandal = $("breakingPopupMandal");
+  if (!modal || !post) return;
+  title.textContent = post.title || "తాజా బ్రేకింగ్ న్యూస్";
+  body.textContent = post.body || "";
+  mandal.textContent = post.mandal ? post.mandal + " మండలం" : "మన ప్రాంతం";
+  modal.hidden = false;
+}
+
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
@@ -89,7 +100,7 @@ function render(force) {
   const q = $("q").value.trim().toLowerCase();
   const posts = allPosts();
   const list = posts.concat(posts.filter((p) => p.approved !== false).length < 3 ? SAMPLES : []).filter((p) =>
-    (active === "అన్నీ" || p.cat === active) && (!q || (p.title + " " + p.body + " " + p.author).toLowerCase().indexOf(q) > -1)
+    (active === "అన్నీ" || p.cat === active) && (!q || (p.title + " " + p.body + " " + p.author + " " + (p.mandal || "")).toLowerCase().indexOf(q) > -1)
   ).sort((a, b) => b.t - a.t);
   const ci = canInteract();
   $("feed").innerHTML = list.length ? list.map((p) => {
@@ -105,7 +116,7 @@ function render(force) {
         : '<p class="count">వ్యాఖ్య రాయడానికి Google తో లాగిన్ అవ్వండి.</p>') + "</div>";
     }
     const canDel = !p.sample && configured && user && (isAdmin || p.uid === user.uid);
-    return '<article style="margin-bottom:.9rem"><div class="meta"><span class="tag">' + esc(p.cat) + "</span><span>" + ago(p.t) + "</span>" +
+    return '<article style="margin-bottom:.9rem"><div class="meta"><span class="tag">' + esc(p.cat) + "</span><span class="tag mandal-tag">📍 " + esc(p.mandal || 'మండలం పేర్కొనలేదు') + "</span><span>" + ago(p.t) + "</span>" +
       (p.sample ? '<span class="sample">నమూనా</span>' : "") + (p.approved === false ? '<span class="sample">ఆమోదం కోసం వేచి ఉంది</span>' : "") + "</div>" +
       (p.breaking ? '<div style="background:#d00000;color:white;padding:8px 12px;border-radius:6px;font-weight:bold;margin-bottom:10px;">🔴 BREAKING NEWS</div>' : '') +
       "<h3>" + esc(p.title) + "</h3>" +
@@ -185,6 +196,10 @@ $("adminDashboard").onclick = () => {
   if (!isAdmin) return;
   window.location.href = "admin.html";
 };
+const closeBreakingPopup = $("closeBreakingPopup");
+if (closeBreakingPopup) closeBreakingPopup.onclick = () => { $("breakingPopup").hidden = true; };
+const breakingPopup = $("breakingPopup");
+if (breakingPopup) breakingPopup.addEventListener("click", (e) => { if (e.target === breakingPopup) breakingPopup.hidden = true; });
 
 
   
@@ -210,7 +225,9 @@ $("photo").onchange = function () {
 form.onsubmit = (e) => {
   e.preventDefault();
   if (!canInteract()) return;
-  const post = { cat: $("cat").value, title: $("title").value.trim(), body: $("body").value.trim(), author: $("author").value.trim(), t: Date.now(), uid: user.uid, approved: isAdmin };
+  const selectedMandal = $("mandal").value;
+  if (!MANDALS.includes(selectedMandal)) { note("దయచేసి మండలం ఎంచుకోండి."); return; }
+  const post = { mandal: selectedMandal, cat: $("cat").value, title: $("title").value.trim(), body: $("body").value.trim(), author: $("author").value.trim(), t: Date.now(), uid: user.uid, approved: isAdmin };
 post.breaking = $("breaking").checked;
 
   if (photoData) post.img = photoData;
@@ -236,9 +253,17 @@ if (configured) {
     unsubs.forEach((f) => f()); unsubs = []; postsA = []; postsB = [];
     if (isAdmin) {
       // Admin: anni posts (ammodinchaniva kuda).
-      unsubs.push(onSnapshot(collection(db, "posts"), (snap) => { postsA = toPosts(snap); render(); }, bad));
+      unsubs.push(onSnapshot(collection(db, "posts"), (snap) => {
+        if (!firstPostsSnapshot) snap.docChanges().forEach((change) => { const p = { ...change.doc.data(), id: change.doc.id }; if (change.type === "added" && p.breaking && p.approved !== false) showBreakingPopup(p); });
+        firstPostsSnapshot = false;
+        firstPostsSnapshot = false;
+        postsA = toPosts(snap); render();
+      }, bad));
     } else {
-      unsubs.push(onSnapshot(query(collection(db, "posts"), where("approved", "==", true)), (snap) => { postsA = toPosts(snap); render(); }, bad));
+      unsubs.push(onSnapshot(query(collection(db, "posts"), where("approved", "==", true)), (snap) => {
+        if (!firstPostsSnapshot) snap.docChanges().forEach((change) => { const p = { ...change.doc.data(), id: change.doc.id }; if (change.type === "added" && p.breaking) showBreakingPopup(p); });
+        postsA = toPosts(snap); render();
+      }, bad));
       // Members: tama own ammodinchani posts.
       if (user) unsubs.push(onSnapshot(query(collection(db, "posts"), where("uid", "==", user.uid)), (snap) => { postsB = toPosts(snap); render(); }, () => {}));
     }

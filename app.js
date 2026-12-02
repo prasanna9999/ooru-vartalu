@@ -1,4 +1,4 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+huimport { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query, where, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, ADMIN_EMAILS } from "./firebase-config.js";
@@ -207,7 +207,7 @@ form.onsubmit = (e) => {
   if (!canInteract()) return;
   const post = { cat: $("cat").value, title: $("title").value.trim(), body: $("body").value.trim(), author: $("author").value.trim(), t: Date.now(), uid: user.uid, approved: isAdmin };
 post.breaking = $("breaking").checked;
-  post.breaking = $("breaking").checked;
+
   if (photoData) post.img = photoData;
   addDoc(collection(db, "posts"), post).then(() => { if (!isAdmin) note("మీ వార్త అడ్మిన్ ఆమోదం తర్వాత అందరికీ కనిపిస్తుంది."); }).catch(() => note("వార్త సేవ్ కాలేదు. మళ్లీ ప్రయత్నించండి."));
   const keep = $("author").value;

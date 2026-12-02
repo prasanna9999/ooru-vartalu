@@ -45,6 +45,7 @@ function setNote() {
 function setAuthUi() {
   $("auth").textContent = user ? "లాగౌట్" : "Google తో లాగిన్";
   $("role").hidden = !user;
+  $("adminDashboard").hidden = !isAdmin;
   $("role").textContent = user ? (isAdmin ? "అడ్మిన్" : "సభ్యుడు") : "";
   if (user && !$("author").value) $("author").value = user.displayName || "";
   setNote();

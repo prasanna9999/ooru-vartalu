@@ -174,6 +174,18 @@ toggle.onclick = () => {
 };
 $("auth").onclick = () => { if (!configured) return setNote(); if (user) signOut(auth); else login(); };
 function clearPhoto() { photoData = ""; $("preview").hidden = true; $("preview").removeAttribute("src"); $("photo").value = ""; }
+$("adminDashboard").onclick = () => {
+  if (!isAdmin) return;
+
+  const all = allPosts().filter(p => !p.sample);
+  const pending = all.filter(p => p.approved === false).length;
+
+  alert(
+    "ADMIN DASHBOARD\n" +
+    "మొత్తం వార్తలు: " + all.length +
+    "\nఆమోదం కోసం వేచి ఉన్నవి: " + pending
+  );
+};
 $("cancel").onclick = () => { form.reset(); clearPhoto(); $("count").textContent = "0 / 600"; showForm(false); };
 $("body").oninput = function () { $("count").textContent = this.value.length + " / 600"; };
 $("photo").onchange = function () {

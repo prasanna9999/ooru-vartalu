@@ -1,247 +1,186 @@
-
-import { firebaseConfig, ADMIN_EMAILS }
-from "./firebase-config.js";
-
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
- initializeApp
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-
-import {
- getAuth, GoogleAuthProvider,
- signInWithPopup, signInWithRedirect,
- getRedirectResult, onAuthStateChanged, signOut
+  getAuth, onAuthStateChanged, GoogleAuthProvider,
+  signInWithPopup, signInWithRedirect, getRedirectResult, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-
 import {
- getFirestore, collection, getDocs,
- doc, updateDoc, deleteDoc
+  getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, ADMIN_EMAILS } from "./firebase-config.js";
 
+const $ = (id) => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
 
-const $ = id => document.getElementById(id);
-const allowedEmails = ADMIN_EMAILS.map(x => x.toLowerCase());
-
+let currentUser = null;
+let adminOK = false;
 let allPosts = [];
-let allComments = [];
+let filter = "all";
+let stopPosts = null;
 
-function isAdmin(user) {
- return !!(
-  user &&
-  user.emailVerified &&
-  allowedEmails.includes((user.email || "").toLowerCase())
- );
+const categories = ["పంచాయతీ","వ్యవసాయం","వాతావరణం","విద్య","ఆరోగ్యం","కార్యక్రమాలు","ఇతరాలు"];
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[ch]));
+
+function message(text, error=false) {
+  $("message").textContent = text;
+  $("message").classList.toggle("error", error);
+  $("message").classList.remove("hidden");
 }
 
-$("loginBtn").onclick = async () => {
- try {
-  const provider = new GoogleAuthProvider();
-  await signInWithPopup(auth, provider);
- } catch(e) {
-  if(e.code === "auth/popup-blocked" ||
-     e.code === "auth/operation-not-supported-in-this-environment") {
-    await signInWithRedirect(auth, new GoogleAuthProvider());
-  } else {
-    $("message").textContent = "Login Failed: " + e.message;
+function setSignedInUI() {
+  $("user-label").textContent = currentUser ? (currentUser.email || "") : "లాగిన్ కాలేదు";
+  $("login").classList.toggle("hidden", !!currentUser);
+  $("logout").classList.toggle("hidden", !currentUser);
+  $("dashboard").classList.toggle("hidden", !adminOK);
+}
+
+async function login() {
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (err) {
+    if (err?.code === "auth/popup-blocked" ||
+        err?.code === "auth/operation-not-supported-in-this-environment") {
+      await signInWithRedirect(auth, provider);
+    } else if (err?.code !== "auth/popup-closed-by-user") {
+      message("Login కాలేదు: " + (err.message || "మళ్లీ ప్రయత్నించండి"), true);
+    }
   }
- }
-};
+}
 
-$("logout").onclick = () => signOut(auth);
+function subscribe() {
+  if (stopPosts) stopPosts();
+  stopPosts = onSnapshot(collection(db, "posts"), snapshot => {
+    allPosts = snapshot.docs.map(d => ({ id:d.id, ...d.data() }));
+    render();
+  }, err => message("వార్తలు లోడ్ కాలేదు: " + err.message, true));
+}
 
-getRedirectResult(auth).catch(console.error);
+function render() {
+  if (!adminOK) return;
+  const total = allPosts.length;
+  const pending = allPosts.filter(p => p.approved === false).length;
+  $("total").textContent = total;
+  $("pending").textContent = pending;
+  $("approved").textContent = total - pending;
 
-onAuthStateChanged(auth, async user => {
- if (!user) {
-  showLogin();
-  return;
- }
+  const term = $("search").value.trim().toLowerCase();
+  const rows = allPosts.filter(p => {
+    const statusOK = filter === "all" ||
+      (filter === "pending" ? p.approved === false : p.approved === true);
+    const searchOK = !term || `${p.title||""} ${p.body||""} ${p.author||""}`.toLowerCase().includes(term);
+    return statusOK && searchOK;
+  }).sort((a,b) => (b.t||0) - (a.t||0));
 
- if (!isAdmin(user)) {
-  $("message").textContent = "మీకు Admin Permission లేదు.";
-  await signOut(auth);
-  showLogin();
-  return;
- }
+  $("posts").innerHTML = rows.length ? rows.map(p => {
+    const status = p.approved === false
+      ? '<span class="pill pending">ఆమోదం కోసం వేచి ఉంది</span>'
+      : '<span class="pill">ఆమోదించబడింది</span>';
+    return `<article class="post" data-id="${esc(p.id)}">
+      <div class="meta"><span>${esc(p.cat || "వర్గం లేదు")}</span>${status}<span>${esc(p.author || "పేరు లేదు")}</span></div>
+      <h3>${esc(p.title || "")}</h3>
+      <p>${esc(p.body || "")}</p>
+      <div class="actions">
+        ${p.approved === false
+          ? '<button class="btn green" data-action="approve">ఆమోదించండి</button>'
+          : '<button class="btn secondary" data-action="unapprove">Pending చేయండి</button>'}
+        <button class="btn secondary" data-action="edit">Edit</button>
+        <button class="btn danger" data-action="delete">Delete</button>
+      </div>
+      <form class="editor hidden">
+        <div class="field"><label>శీర్షిక</label><input name="title" maxlength="90" required value="${esc(p.title || "")}"></div>
+        <div class="field"><label>వర్గం</label><select name="cat">${categories.map(c => `<option ${c===p.cat?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
+        <div class="field"><label>వార్త వివరాలు</label><textarea name="body" maxlength="600" required>${esc(p.body || "")}</textarea></div>
+        <div class="field"><label>రచయిత పేరు</label><input name="author" maxlength="40" required value="${esc(p.author || "")}"></div>
+        <div class="actions"><button class="btn green" type="submit">మార్పులు సేవ్ చేయండి</button><button class="btn secondary" type="button" data-action="cancel">Cancel</button></div>
+      </form>
+    </article>`;
+  }).join("") : '<div class="empty">ఈ ఫిల్టర్‌లో వార్తలు లేవు.</div>';
+}
 
- $("login").style.display = "none";
- $("dashboard").style.display = "block";
- $("logout").style.display = "block";
- $("welcome").textContent = "Welcome Admin: " + user.email;
-
- await loadDashboard();
+$("login").addEventListener("click", login);
+$("logout").addEventListener("click", () => signOut(auth));
+$("search").addEventListener("input", render);
+document.querySelectorAll("[data-filter]").forEach(button => {
+  button.addEventListener("click", () => {
+    filter = button.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("active", b===button));
+    render();
+  });
 });
 
-function showLogin() {
- $("login").style.display = "block";
- $("dashboard").style.display = "none";
- $("logout").style.display = "none";
-}
-
-async function loadDashboard() {
- try {
-  const [postSnap, commentSnap] = await Promise.all([
-   getDocs(collection(db,"posts")),
-   getDocs(collection(db,"comments"))
-  ]);
-
-  allPosts = postSnap.docs.map(d => ({
-   id:d.id, ...d.data()
-  }));
-
-  allComments = [];
-
-  commentSnap.docs.forEach(d => {
-   const items = d.data().items || [];
-   items.forEach(c => {
-    allComments.push({
-     owner:d.id,
-     ...c
-    });
-   });
-  });
-
-  const pendingPosts = allPosts.filter(p => p.approved === false);
-  const approvedPosts = allPosts.filter(p => p.approved === true);
-
-  $("total").textContent = allPosts.length;
-  $("pending").textContent = pendingPosts.length;
-  $("approved").textContent = approvedPosts.length;
-  $("commentsCount").textContent = allComments.length;
-
-  renderPosts(pendingPosts, "pendingList", true);
-  renderPosts(allPosts, "allList", false);
-  renderComments();
-
- } catch(e) {
-  console.error(e);
-  alert("Dashboard Error: " + e.message);
- }
-}
-
-function renderPosts(posts, target, showApprove) {
- const box = $(target);
- box.replaceChildren();
-
- if(!posts.length) {
-  box.textContent = "వార్తలు ఏవీ లేవు.";
-  return;
- }
-
- posts.sort((a,b)=>(b.t||0)-(a.t||0));
-
- posts.forEach(p => {
-  const div = document.createElement("div");
-  div.className = "post";
-
-  const title = document.createElement("h3");
-  title.textContent = p.title || "శీర్షిక లేదు";
-
-  const body = document.createElement("p");
-  body.textContent = p.body || "";
-
-  const details = document.createElement("div");
-  details.className = "muted";
-  details.textContent =
-   "వర్గం: " + (p.cat || "-") +
-   " | రచయిత: " + (p.author || "-") +
-   " | Status: " + (p.approved ? "Approved" : "Pending");
-
-  div.append(title, body, details);
-
-  const actions = document.createElement("div");
-  actions.className = "actions";
-
-  if(showApprove) {
-   const approve = document.createElement("button");
-   approve.className = "green";
-   approve.textContent = "Approve";
-   approve.onclick = () => approvePost(p.id);
-   actions.append(approve);
+$("posts").addEventListener("click", async event => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const card = button.closest("[data-id]");
+  const id = card?.dataset.id;
+  const action = button.dataset.action;
+  if (!id) return;
+  try {
+    if (action === "edit") card.querySelector(".editor").classList.remove("hidden");
+    if (action === "cancel") card.querySelector(".editor").classList.add("hidden");
+    if (action === "approve") await updateDoc(doc(db,"posts",id), {approved:true});
+    if (action === "unapprove") await updateDoc(doc(db,"posts",id), {approved:false});
+    if (action === "delete") {
+      if (confirm("ఈ వార్తను శాశ్వతంగా తొలగించాలా?")) {
+        await deleteDoc(doc(db,"posts",id));
+        message("వార్త తొలగించబడింది.");
+      }
+    }
+  } catch (err) {
+    message("చర్య పూర్తి కాలేదు: " + err.message, true);
   }
+});
 
-  const remove = document.createElement("button");
-  remove.className = "red";
-  remove.textContent = "Delete";
-  remove.onclick = () => removePost(p.id);
-
-  actions.append(remove);
-  div.append(actions);
-  box.append(div);
- });
-}
-
-async function approvePost(id) {
- if(!confirm("ఈ వార్తను Approve చేయాలా?")) return;
-
- try {
-  await updateDoc(doc(db,"posts",id),{
-   approved:true
-  });
-  await loadDashboard();
- } catch(e) {
-  alert("Approve Failed: " + e.message);
- }
-}
-
-async function removePost(id) {
- if(!confirm("ఈ వార్తను శాశ్వతంగా Delete చేయాలా?")) return;
-
- try {
-  await deleteDoc(doc(db,"posts",id));
-  await loadDashboard();
- } catch(e) {
-  alert("Delete Failed: " + e.message);
- }
-}
-
-function renderComments() {
- const box = $("commentList");
- box.replaceChildren();
-
- if(!allComments.length) {
-  box.textContent = "Comments ఏవీ లేవు.";
-  return;
- }
-
- allComments.forEach(c => {
-  const div = document.createElement("div");
-  div.className = "post";
-
-  const content = document.createElement("p");
-  content.textContent = c.text || "";
-
-  const info = document.createElement("small");
-  info.textContent = "User: " + c.owner;
-
-  const btn = document.createElement("button");
-  btn.className = "red";
-  btn.textContent = "Delete Comment";
-
-  btn.onclick = async () => {
-   if(!confirm("ఈ Comment తొలగించాలా?")) return;
-
-   try {
-    const remaining = allComments
-     .filter(x => !(x.owner === c.owner && x.id === c.id));
-
-    const items = remaining
-     .filter(x => x.owner === c.owner)
-     .map(({owner,...item}) => item);
-
-    await updateDoc(doc(db,"comments",c.owner),{
-     items
-    });
-
-    await loadDashboard();
-   } catch(e) {
-    alert("Comment Delete Failed: " + e.message);
-   }
+$("posts").addEventListener("submit", async event => {
+  if (!event.target.matches(".editor")) return;
+  event.preventDefault();
+  const form = event.target;
+  const card = form.closest("[data-id]");
+  const id = card.dataset.id;
+  const data = {
+    title: form.elements.title.value.trim(),
+    cat: form.elements.cat.value,
+    body: form.elements.body.value.trim(),
+    author: form.elements.author.value.trim()
   };
+  if (!data.title || !data.body || !data.author) {
+    message("అన్ని వివరాలు తప్పనిసరిగా నమోదు చేయండి.", true);
+    return;
+  }
+  try {
+    await updateDoc(doc(db,"posts",id), data);
+    message("వార్త వివరాలు విజయవంతంగా Update అయ్యాయి.");
+  } catch (err) {
+    message("Update కాలేదు. Firestore Rules మార్చారా? " + err.message, true);
+  }
+});
 
-  div.append(content,info,btn);
-  box.append(div);
- });
-}
+getRedirectResult(auth).catch(() => {});
+onAuthStateChanged(auth, user => {
+  currentUser = user;
+  adminOK = !!(user && user.emailVerified &&
+    ADMIN_EMAILS.map(x => x.toLowerCase()).includes((user.email || "").toLowerCase()));
+  setSignedInUI();
+
+  if (adminOK) {
+    $("status").textContent = "Admin access verified";
+    message("Admin Login విజయవంతం. వార్తలను నిర్వహించవచ్చు.");
+    subscribe();
+  } else {
+    if (stopPosts) stopPosts();
+    stopPosts = null;
+    allPosts = [];
+    $("posts").innerHTML = "";
+    if (user) {
+      $("status").textContent = "Admin కాదు";
+      message("ఈ Google Email‌కు Admin Permission లేదు లేదా Email Verify కాలేదు.", true);
+    } else {
+      $("status").textContent = "Admin login అవసరం";
+      message("Admin email తో Google Login చేయండి.");
+    }
+  }
+});

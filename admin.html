@@ -1,81 +1,72 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="te">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>మన ఊరి వార్తలు - Admin</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
-header{background:#102c52;color:white;padding:18px 20px;display:flex;justify-content:space-between;align-items:center}
-header h2{margin:0;font-size:20px}
-main{max-width:1100px;margin:auto;padding:20px}
-button{border:0;border-radius:7px;padding:10px 15px;cursor:pointer;font-weight:bold}
-.primary{background:#2563eb;color:white}
-.green{background:#15803d;color:white}
-.red{background:#dc2626;color:white}
-.gray{background:#64748b;color:white}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin:20px 0}
-.card,.panel{background:white;border-radius:12px;padding:18px;box-shadow:0 3px 12px #0000000c}
-.card small{color:#64748b}
-.card h1{margin:10px 0;font-size:30px}
-.panel{margin-bottom:18px}
-.post{padding:14px 0;border-bottom:1px solid #e2e8f0}
-.post h3{margin:5px 0}
-.post p{white-space:pre-wrap;overflow-wrap:anywhere}
-.actions{display:flex;gap:7px;flex-wrap:wrap}
-.muted{color:#64748b;font-size:13px}
-#dashboard{display:none}
-#login{text-align:center;padding:45px 15px}
-#login .panel{max-width:420px;margin:auto}
-#login button{margin-top:15px}
-#logout{display:none}
-input{padding:11px;width:100%;max-width:400px}
-@media(max-width:500px){main{padding:12px}header{padding:14px}header h2{font-size:17px}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f5f3a">
+  <title>ఊరి వార్తలు - Admin Dashboard</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;700&family=Noto+Serif+Telugu:wght@600;800&display=swap">
+  <style>
+    :root{--green:#1f5f3a;--gold:#e8a317;--bg:#f1f5ef;--card:#fff;--fg:#1c2a22;--muted:#65756a;--line:#d6e0d4;--red:#b3261e}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 "Noto Sans Telugu",sans-serif}
+    header{background:var(--green);color:white;padding:18px max(16px,calc((100% - 1050px)/2));}
+    header h1{font:800 1.55rem "Noto Serif Telugu",serif;margin:0} header p{margin:4px 0 0;opacity:.9}
+    main{max-width:1050px;margin:22px auto;padding:0 16px 50px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+    .btn{border:0;border-radius:8px;padding:10px 15px;font:700 14px inherit;cursor:pointer;background:var(--gold);color:#2b1d00}
+    .btn.secondary{background:#e7eee5;color:var(--fg);border:1px solid var(--line)} .btn.danger{background:#b3261e;color:white}
+    .btn.green{background:var(--green);color:white}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+    .stat,.panel,.post{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px}
+    .stat small{color:var(--muted)} .stat strong{display:block;font-size:1.7rem}
+    .tabs{display:flex;gap:8px;overflow:auto;margin:16px 0}
+    .tab{border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:white;white-space:nowrap;cursor:pointer}
+    .tab.active{background:var(--green);color:white}
+    input,textarea,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:white;color:#17231b;font:inherit}
+    textarea{min-height:120px;resize:vertical}.field{display:grid;gap:5px;margin:10px 0}.field label{font-size:.9rem;color:var(--muted)}
+    .posts{display:grid;gap:12px;margin-top:14px}.post h3{font:800 1.15rem "Noto Serif Telugu",serif;margin:8px 0}
+    .meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.85rem}
+    .pill{border-radius:999px;padding:2px 9px;background:#e8eee6;color:var(--green);font-size:.8rem}
+    .pill.pending{background:#fff1d2;color:#704b00}.post p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .editor{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+    .notice{padding:12px;border-radius:8px;background:#fff1d2;color:#604400;margin:12px 0}
+    .error{background:#fde9e7;color:#8c1d16}.hidden{display:none!important}
+    .empty{text-align:center;color:var(--muted);padding:30px}
+    @media(max-width:520px){.stats{grid-template-columns:1fr}.top .btn{width:100%}}
+  </style>
 </head>
 <body>
 <header>
-<h2>📰 మన ఊరి వార్తలు - Admin</h2>
-<button id="logout" class="gray">Logout</button>
+  <h1>మన ఊరి వార్తలు – Admin Dashboard</h1>
+  <p>వార్తలను పరిశీలించండి, ఆమోదించండి, సవరించండి లేదా తొలగించండి</p>
 </header>
-
 <main>
-<section id="login">
-<div class="panel">
-<h2>Admin Login</h2>
-<p>అడ్మిన్ ఖాతాతో Google Login చేయండి</p>
-<button id="loginBtn" class="primary">Google తో Login</button>
-<p id="message" class="muted"></p>
-</div>
-</section>
-
-<section id="dashboard">
-<h3 id="welcome">Welcome Admin</h3>
-
-<div class="cards">
-<div class="card"><small>మొత్తం వార్తలు</small><h1 id="total">0</h1></div>
-<div class="card"><small>Approval Pending</small><h1 id="pending">0</h1></div>
-<div class="card"><small>Approved</small><h1 id="approved">0</h1></div>
-<div class="card"><small>Comments</small><h1 id="commentsCount">0</h1></div>
-</div>
-
-<div class="panel">
-<h3>⏳ ఆమోదం కోసం వేచి ఉన్న వార్తలు</h3>
-<div id="pendingList">Loading...</div>
-</div>
-
-<div class="panel">
-<h3>📰 అన్ని వార్తలు</h3>
-<div id="allList">Loading...</div>
-</div>
-
-<div class="panel">
-<h3>💬 Comments Management</h3>
-<div id="commentList">Loading...</div>
-</div>
-</section>
+  <div class="top">
+    <div><strong id="user-label">లాగిన్ కాలేదు</strong><div id="status" class="meta">Admin login అవసరం</div></div>
+    <div class="actions">
+      <a class="btn secondary" href="./index.html" style="text-decoration:none">వార్తల పేజీ</a>
+      <button id="login" class="btn green">Google తో Admin Login</button>
+      <button id="logout" class="btn secondary hidden">Logout</button>
+    </div>
+  </div>
+  <div id="message" class="notice">Admin email తో Google Login చేయండి.</div>
+  <section id="dashboard" class="hidden">
+    <div class="stats">
+      <div class="stat"><small>మొత్తం వార్తలు</small><strong id="total">0</strong></div>
+      <div class="stat"><small>ఆమోదం కోసం వేచి ఉన్నవి</small><strong id="pending">0</strong></div>
+      <div class="stat"><small>ఆమోదించినవి</small><strong id="approved">0</strong></div>
+    </div>
+    <div class="panel">
+      <input id="search" type="search" placeholder="శీర్షిక లేదా వార్తలో వెతకండి…">
+      <div class="tabs" role="group" aria-label="వార్తల ఫిల్టర్">
+        <button class="tab active" data-filter="all">అన్ని</button>
+        <button class="tab" data-filter="pending">Pending</button>
+        <button class="tab" data-filter="approved">Approved</button>
+      </div>
+    </div>
+    <div id="posts" class="posts"></div>
+  </section>
 </main>
 <script type="module" src="./admin.js"></script>
 </body>

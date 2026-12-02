@@ -247,3 +247,173 @@ if (configured) {
     comms = {}; snap.docs.forEach((x) => { comms[x.id] = (x.data() || {}).items || []; }); render();
   }, () => {});
 }
+
+// ===== LIVE WEATHER FOR OORU VARTALU =====
+
+const WEATHER_API = "https://api.open-meteo.com/v1/forecast";
+
+function weatherName(code) {
+  if (code === 0) return "ఆకాశం నిర్మలంగా ఉంది ☀️";
+  if ([1, 2, 3].includes(code)) return "మేఘావృతం ☁️";
+  if ([45, 48].includes(code)) return "పొగమంచు 🌫️";
+  if ([51, 53, 55, 61, 63, 65].includes(code)) return "వర్షం 🌧️";
+  if ([66, 67, 80, 81, 82].includes(code)) return "భారీ వర్షం 🌧️";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "మంచు కురుస్తోంది ❄️";
+  if ([95, 96, 99].includes(code)) return "ఉరుములు, మెరుపులతో వర్షం ⛈️";
+  return "వాతావరణ సమాచారం";
+}
+
+async function loadLiveWeather(lat, lon, target, place) {
+  const box = document.getElementById(target);
+  if (!box) return;
+
+  box.textContent = "వాతావరణ వివరాలు లోడ్ అవుతున్నాయి...";
+
+  try {
+    const params = new URLSearchParams({
+      latitude: lat,
+      longitude: lon,
+      current: "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
+      hourly: "precipitation_probability,precipitation,temperature_2m",
+      daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum",
+      forecast_days: "7",
+      timezone: "auto"
+    });
+
+    const response = await fetch(WEATHER_API + "?" + params);
+    if (!response.ok) throw new Error("Weather API error");
+
+    const data = await response.json();
+    const c = data.current;
+    const h = data.hourly;
+    const d = data.daily;
+
+    const now = c.time;
+    let start = h.time.findIndex(t => t >= now);
+    if (start < 0) start = 0;
+
+    let rainIndex = -1;
+    for (let i = start; i < Math.min(start + 24, h.time.length); i++) {
+      if (h.precipitation_probability[i] >= 40) {
+        rainIndex = i;
+        break;
+      }
+    }
+
+    const rainText = rainIndex >= 0
+      ? "🌧️ వర్షం వచ్చే అవకాశం: " +
+        h.time[rainIndex].slice(11, 16) +
+        " గంటలకు (" +
+        h.precipitation_probability[rainIndex] + "%)"
+      : "☀️ తదుపరి 24 గంటల్లో వర్ష సూచన తక్కువగా ఉంది";
+
+    let forecast = "";
+    for (let i = 0; i < d.time.length; i++) {
+      forecast += `
+        <div style="padding:10px;border-bottom:1px solid #ddd">
+          <b>${d.time[i]}</b> 
+          ${weatherName(d.weather_code[i])}<br>
+          🌡️ ${d.temperature_2m_min[i]}°C -
+          ${d.temperature_2m_max[i]}°C
+          <br>🌧️ వర్ష అవకాశం:
+          ${d.precipitation_probability_max[i]}%
+        </div>`;
+    }
+
+    box.innerHTML = `
+      <div style="padding:12px">
+        <b>${place}</b>
+        <h2>${c.temperature_2m}°C</h2>
+        <b>${weatherName(c.weather_code)}</b>
+        <p>🌡️ అనుభూతి: ${c.apparent_temperature}°C</p>
+        <p>💧 తేమ: ${c.relative_humidity_2m}%</p>
+        <p>💨 గాలి వేగం: ${c.wind_speed_10m} km/h</p>
+        <p>${rainText}</p>
+        <h3>📅 7 రోజుల వాతావరణం</h3>
+        ${forecast}
+        <small>చివరి అప్‌డేట్: ${c.time.replace("T", " ")}</small>
+      </div>`;
+  } catch (error) {
+    box.textContent =
+      "వాతావరణ సమాచారం ప్రస్తుతం అందుబాటులో లేదు. మళ్లీ ప్రయత్నించండి.";
+  }
+}
+
+// Village weather using location search
+async function loadVillageWeather() {
+  const box = document.getElementById("villageWeather");
+  if (!box) return;
+
+  try {
+    const geoURL =
+      "https://geocoding-api.open-meteo.com/v1/search?name=" +
+      encodeURIComponent("Unuguntapalem") +
+      "&count=10&language=en&format=json";
+
+    const response = await fetch(geoURL);
+    const geo = await response.json();
+
+    const places = geo.results || [];
+    const village = places.find(p =>
+      p.country_code === "IN" &&
+      /andhra pradesh/i.test(p.admin1 || "") &&
+      /kota/i.test((p.admin2 || "") + " " + (p.admin3 || ""))
+    ) || places.find(p =>
+      p.country_code === "IN" &&
+      /andhra pradesh/i.test(p.admin1 || "")
+    );
+
+    if (!village) {
+      box.textContent =
+        "మన ఊరి Location గుర్తించబడలేదు. Coordinates అవసరం.";
+      return;
+    }
+
+    loadLiveWeather(
+      village.latitude,
+      village.longitude,
+      "villageWeather",
+      "ఉనుగుంటపాలెం - కోట మండలం"
+    );
+  } catch (error) {
+    box.textContent = "మన ఊరి వాతావరణం లోడ్ కాలేదు.";
+  }
+}
+
+// User mobile location weather
+const weatherButton = document.getElementById("getMyWeather");
+
+if (weatherButton) {
+  weatherButton.addEventListener("click", () => {
+    const box = document.getElementById("myWeather");
+
+    if (!navigator.geolocation) {
+      box.textContent = "మీ మొబైల్ Location అందుబాటులో లేదు.";
+      return;
+    }
+
+    box.textContent = "మీ Location తెలుసుకుంటున్నాం...";
+
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        loadLiveWeather(
+          position.coords.latitude,
+          position.coords.longitude,
+          "myWeather",
+          "మీ ప్రస్తుత ప్రాంతం"
+        );
+      },
+      () => {
+        box.textContent =
+          "Location Permission ఇవ్వండి. తర్వాత మళ్లీ ప్రయత్నించండి.";
+      },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  });
+}
+
+// Load village weather automatically
+loadVillageWeather();
+
+// ===== END LIVE WEATHER =====
+

@@ -206,7 +206,8 @@ form.onsubmit = (e) => {
   e.preventDefault();
   if (!canInteract()) return;
   const post = { cat: $("cat").value, title: $("title").value.trim(), body: $("body").value.trim(), author: $("author").value.trim(), t: Date.now(), uid: user.uid, approved: isAdmin };
- post.breaking = $("breaking").checked;
+post.breaking = $("breaking").checked;
+  post.breaking = $("breaking").checked;
   if (photoData) post.img = photoData;
   addDoc(collection(db, "posts"), post).then(() => { if (!isAdmin) note("మీ వార్త అడ్మిన్ ఆమోదం తర్వాత అందరికీ కనిపిస్తుంది."); }).catch(() => note("వార్త సేవ్ కాలేదు. మళ్లీ ప్రయత్నించండి."));
   const keep = $("author").value;

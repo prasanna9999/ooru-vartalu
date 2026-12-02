@@ -50,6 +50,7 @@ function setAuthUi() {
   if (user && !$("author").value) $("author").value = user.displayName || "";
   setNote();
 }
+
 async function login() {
   const p = new GoogleAuthProvider();
 
@@ -58,6 +59,9 @@ async function login() {
   } catch (e) {
     note("Login Error: " + (e.code || e.message));
     console.error("Google Login Error:", e);
+  }
+}
+
   }
 }
     if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) await signInWithRedirect(auth, p);

@@ -1,0 +1,82 @@
+
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>మన ఊరి వార్తలు - Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:#102c52;color:white;padding:18px 20px;display:flex;justify-content:space-between;align-items:center}
+header h2{margin:0;font-size:20px}
+main{max-width:1100px;margin:auto;padding:20px}
+button{border:0;border-radius:7px;padding:10px 15px;cursor:pointer;font-weight:bold}
+.primary{background:#2563eb;color:white}
+.green{background:#15803d;color:white}
+.red{background:#dc2626;color:white}
+.gray{background:#64748b;color:white}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin:20px 0}
+.card,.panel{background:white;border-radius:12px;padding:18px;box-shadow:0 3px 12px #0000000c}
+.card small{color:#64748b}
+.card h1{margin:10px 0;font-size:30px}
+.panel{margin-bottom:18px}
+.post{padding:14px 0;border-bottom:1px solid #e2e8f0}
+.post h3{margin:5px 0}
+.post p{white-space:pre-wrap;overflow-wrap:anywhere}
+.actions{display:flex;gap:7px;flex-wrap:wrap}
+.muted{color:#64748b;font-size:13px}
+#dashboard{display:none}
+#login{text-align:center;padding:45px 15px}
+#login .panel{max-width:420px;margin:auto}
+#login button{margin-top:15px}
+#logout{display:none}
+input{padding:11px;width:100%;max-width:400px}
+@media(max-width:500px){main{padding:12px}header{padding:14px}header h2{font-size:17px}}
+</style>
+</head>
+<body>
+<header>
+<h2>📰 మన ఊరి వార్తలు - Admin</h2>
+<button id="logout" class="gray">Logout</button>
+</header>
+
+<main>
+<section id="login">
+<div class="panel">
+<h2>Admin Login</h2>
+<p>అడ్మిన్ ఖాతాతో Google Login చేయండి</p>
+<button id="loginBtn" class="primary">Google తో Login</button>
+<p id="message" class="muted"></p>
+</div>
+</section>
+
+<section id="dashboard">
+<h3 id="welcome">Welcome Admin</h3>
+
+<div class="cards">
+<div class="card"><small>మొత్తం వార్తలు</small><h1 id="total">0</h1></div>
+<div class="card"><small>Approval Pending</small><h1 id="pending">0</h1></div>
+<div class="card"><small>Approved</small><h1 id="approved">0</h1></div>
+<div class="card"><small>Comments</small><h1 id="commentsCount">0</h1></div>
+</div>
+
+<div class="panel">
+<h3>⏳ ఆమోదం కోసం వేచి ఉన్న వార్తలు</h3>
+<div id="pendingList">Loading...</div>
+</div>
+
+<div class="panel">
+<h3>📰 అన్ని వార్తలు</h3>
+<div id="allList">Loading...</div>
+</div>
+
+<div class="panel">
+<h3>💬 Comments Management</h3>
+<div id="commentList">Loading...</div>
+</div>
+</section>
+</main>
+<script type="module" src="./admin.js"></script>
+</body>
+</html>

@@ -52,8 +52,14 @@ function setAuthUi() {
 }
 async function login() {
   const p = new GoogleAuthProvider();
-  try { await signInWithPopup(auth, p); }
-  catch (e) {
+
+  try {
+    await signInWithRedirect(auth, p);
+  } catch (e) {
+    note("Login Error: " + (e.code || e.message));
+    console.error("Google Login Error:", e);
+  }
+}
     if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) await signInWithRedirect(auth, p);
     else if (!e || e.code !== "auth/popup-closed-by-user") note("లాగిన్ కాలేదు. మళ్లీ ప్రయత్నించండి.");
   }
